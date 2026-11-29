@@ -242,6 +242,11 @@
                     <span>Tax</span><span>৳{{ number_format($sale->tax, 2) }}</span>
                 </div>
                 @endif
+                @if($sale->delivery_charge > 0)
+                <div class="flex justify-between text-slate-600">
+                    <span>Delivery Charge</span><span>৳{{ number_format($sale->delivery_charge, 2) }}</span>
+                </div>
+                @endif
                 <div class="flex justify-between font-bold text-lg border-t border-slate-200 pt-2 mt-1">
                     <span class="text-slate-800">Total</span>
                     <span class="text-blue-600">৳{{ number_format($sale->total, 2) }}</span>

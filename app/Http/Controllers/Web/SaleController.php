@@ -252,7 +252,7 @@ class SaleController extends Controller
         $customers = Customer::withoutGlobalScopes()
             ->where('vendor_id', $branch->id)
             ->orderBy('name')
-            ->get(['id', 'name', 'phone']);
+            ->get(['id', 'name', 'phone', 'address', 'district', 'thana']);
 
         $initialCart = $sale->saleItems->map(fn($item) => [
             '_key'         => $item->product_id . '_' . ($item->product_variant_id ?? 'base'),
@@ -265,14 +265,30 @@ class SaleController extends Controller
         ])->values();
 
         $paymentMethods = PaymentMethod::options();
+        $orderStatuses  = OrderStatus::orderBy('sort_order')->get();
 
-        return view('sales.edit', compact('branch', 'sale', 'customers', 'initialCart', 'paymentMethods'));
+        $defaultCharges = [
+            'inside'    => (float) ($branch->delivery_charge_inside_dhaka ?? 60),
+            'sub_dhaka' => (float) ($branch->delivery_charge_sub_dhaka ?? 100),
+            'outside'   => (float) ($branch->delivery_charge_outside_dhaka ?? 120),
+        ];
+
+        return view('sales.edit', compact('branch', 'sale', 'customers', 'initialCart', 'paymentMethods', 'orderStatuses', 'defaultCharges'));
     }
 
     public function update(Request $request, Vendor $branch, Sale $sale)
     {
         $request->validate([
             'customer_id'            => 'nullable|exists:customers,id',
+            'customer_name'          => 'nullable|string|max:255',
+            'customer_phone'         => 'nullable|string|max:50',
+            'customer_address'       => 'nullable|string|max:1000',
+            'district'               => 'nullable|string|max:100',
+            'thana'                  => 'nullable|string|max:100',
+            'delivery_zone'          => 'nullable|string|in:inside,sub_dhaka,outside',
+            'delivery_charge'        => 'nullable|numeric|min:0',
+            'order_status'           => 'nullable|string|max:50',
+            'note'                   => 'nullable|string|max:1000',
             'items'                  => 'required|array|min:1',
             'items.*.product_id'     => 'required|exists:products,id',
             'items.*.variant_id'     => 'nullable|exists:product_variants,id',
@@ -283,9 +299,35 @@ class SaleController extends Controller
             'tax'                    => 'nullable|numeric|min:0',
             'paid_amount'            => 'required|numeric|min:0',
             'payment_method'         => 'nullable|string|max:50',
+            'payment_status'         => 'nullable|string|max:50',
         ]);
 
         DB::transaction(function () use ($request, $sale, $branch) {
+            // 1. Customer information update or create
+            $customerData = [
+                'name'     => trim($request->customer_name ?? ''),
+                'phone'    => trim($request->customer_phone ?? ''),
+                'address'  => trim($request->customer_address ?? ''),
+                'district' => trim($request->district ?? ''),
+                'thana'    => trim($request->thana ?? ''),
+            ];
+
+            $customerId = $request->customer_id ?: $sale->customer_id;
+
+            if ($customerId) {
+                $customer = Customer::withoutGlobalScopes()->where('id', $customerId)->first();
+                if ($customer) {
+                    $customer->update(array_filter($customerData, fn($v) => $v !== ''));
+                }
+            } elseif (!empty($customerData['phone'])) {
+                $customer = Customer::withoutGlobalScopes()->firstOrCreate(
+                    ['vendor_id' => $branch->id, 'phone' => $customerData['phone']],
+                    $customerData
+                );
+                $customer->update(array_filter($customerData, fn($v) => $v !== ''));
+                $customerId = $customer->id;
+            }
+
             $oldItems = $sale->saleItems()->with('product')->get();
             $newItems = $request->items;
 
@@ -327,8 +369,6 @@ class SaleController extends Controller
             }
 
             // 1. Identify deleted / reduced items -> create SaleReturn & pending SaleReturnItem
-            // Do NOT immediately increment stock back to inventory.
-            // Items remain in the Returns queue until sent/returned to the supplier, which restores stock.
             $returnedItems = [];
             $refundAmount = 0;
 
@@ -402,24 +442,33 @@ class SaleController extends Controller
             // 3. Clear old sale items and write current sale items
             $sale->saleItems()->delete();
 
-            $subtotal = collect($newItems)->sum(fn($i) => $i['quantity'] * $i['unit_price']);
-            $discount = $request->discount ?? 0;
-            $tax      = $request->tax ?? 0;
-            $total    = max(0, $subtotal - $discount + $tax);
-            $paid     = $request->paid_amount;
-            $due      = max(0, $total - $paid);
-            $status   = $due <= 0 ? 'paid' : ($paid > 0 ? 'partial' : 'pending');
+            $subtotal       = collect($newItems)->sum(fn($i) => (float) $i['quantity'] * (float) $i['unit_price']);
+            $discount       = (float) ($request->discount ?? 0);
+            $tax            = (float) ($request->tax ?? 0);
+            $deliveryCharge = (float) ($request->delivery_charge ?? 0);
+            $deliveryZone   = $request->delivery_zone ?: ($sale->delivery_zone ?: 'inside');
+            $total          = max(0, $subtotal - $discount + $tax) + $deliveryCharge;
+            $paid           = (float) $request->paid_amount;
+            $due            = max(0, $total - $paid);
+            $status         = $request->payment_status ?: ($due <= 0 ? 'paid' : ($paid > 0 ? 'partial' : 'pending'));
+            $orderStatus    = $request->order_status ?: ($sale->order_status ?: 'pending');
 
             $sale->update([
-                'customer_id'    => $request->customer_id ?: null,
-                'subtotal'       => $subtotal,
-                'discount'       => $discount,
-                'tax'            => $tax,
-                'total'          => $total,
-                'paid_amount'    => $paid,
-                'due_amount'     => $due,
-                'payment_status' => $status,
-                'payment_method' => $request->payment_method ?? $sale->payment_method,
+                'customer_id'     => $customerId ?: null,
+                'district'        => $customerData['district'] ?: null,
+                'thana'           => $customerData['thana'] ?: null,
+                'delivery_zone'   => $deliveryZone,
+                'delivery_charge' => $deliveryCharge,
+                'subtotal'        => $subtotal,
+                'discount'        => $discount,
+                'tax'             => $tax,
+                'total'           => $total,
+                'paid_amount'     => $paid,
+                'due_amount'      => $due,
+                'payment_status'  => $status,
+                'payment_method'  => $request->payment_method ?? $sale->payment_method,
+                'order_status'    => $orderStatus,
+                'note'            => $request->note ?? $sale->note,
             ]);
 
             foreach ($newItems as $item) {
@@ -446,8 +495,10 @@ class SaleController extends Controller
 
         return response()->json([
             'success'  => true,
+            'message'  => 'Order details updated successfully!',
             'redirect' => route('branch.sales.show', [$branch, $sale]),
         ]);
+    }
     }
 
     public function updateStatus(Request $request, Vendor $branch, Sale $sale)
