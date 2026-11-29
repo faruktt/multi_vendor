@@ -499,7 +499,6 @@ class SaleController extends Controller
             'redirect' => route('branch.sales.show', [$branch, $sale]),
         ]);
     }
-    }
 
     public function updateStatus(Request $request, Vendor $branch, Sale $sale)
     {
