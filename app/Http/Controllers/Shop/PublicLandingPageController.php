@@ -79,16 +79,23 @@ class PublicLandingPageController extends Controller
         $landingPage = LandingPage::where('slug', $slug)->firstOrFail();
         $branch = Vendor::onlineStore();
 
+        $bnDigits = ['০','১','২','৩','৪','৫','৬','৭','৮','৯'];
+        $enDigits = ['0','1','2','3','4','5','6','7','8','9'];
+        $normalizedPhone = trim(str_replace($bnDigits, $enDigits, (string) $request->input('phone', '')));
+        $request->merge(['phone' => $normalizedPhone]);
+
         $request->validate([
             'package_id'    => 'required|exists:landing_page_products,id',
             'variant_id'    => 'nullable|exists:product_variants,id',
             'quantity'      => 'required|integer|min:1|max:50',
             'name'          => 'required|string|max:255',
-            'phone'         => 'required|string|min:11|max:20',
+            'phone'         => ['required', 'string', 'regex:/^\d{11}$/'],
             'address'       => 'required|string|max:500',
             'delivery_zone' => 'required|in:inside,sub_dhaka,outside',
             'district'      => 'nullable|string|max:100',
             'note'          => 'nullable|string|max:500',
+        ], [
+            'phone.regex' => 'মোবাইল নম্বরটি অবশ্যই ১১ ডিজিটের হতে হবে (যেমন: 01XXXXXXXXX)।',
         ]);
 
         $package = LandingPageProduct::with('product')->where('landing_page_id', $landingPage->id)->findOrFail($request->package_id);

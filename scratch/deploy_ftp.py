@@ -9,16 +9,15 @@ FTP_PASS = 'Ebsbazar.com12'
 REMOTE_ROOT = '/public_html'
 
 FILES = [
-    'routes/web.php',
-    'app/Http/Controllers/Web/AdminDataController.php',
-    'app/Http/Controllers/Web/SaleController.php',
-    'resources/views/admin/all-sales.blade.php',
-    'resources/views/sales/index.blade.php',
+    'app/Http/Controllers/Shop/CheckoutController.php',
+    'app/Http/Controllers/Shop/PublicLandingPageController.php',
+    'resources/views/shop/checkout/index.blade.php',
+    'resources/views/shop/landing/show.blade.php',
 ]
 
 def get_ftp():
     ftp = ftplib.FTP()
-    ftp.connect(FTP_HOST, 21, timeout=30)
+    ftp.connect(FTP_HOST, 21, timeout=60)
     ftp.login(FTP_USER, FTP_PASS)
     ftp.set_pasv(True)
     return ftp
@@ -49,6 +48,10 @@ def upload_file(rel_path, base_dir):
                         pass
             ftp.cwd(remote_dir)
             filename = os.path.basename(remote_path)
+            try:
+                ftp.delete(f'.in.{filename}.')
+            except Exception:
+                pass
             print(f"Uploading {rel_path} -> {remote_path} (attempt {attempt})...")
             with open(local_path, 'rb') as f:
                 ftp.storbinary(f'STOR {filename}', f)

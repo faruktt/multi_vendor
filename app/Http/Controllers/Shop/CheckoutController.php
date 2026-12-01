@@ -129,9 +129,14 @@ class CheckoutController extends Controller
         $branch = Vendor::onlineStore();
         abort_unless($branch->status === 'active', 404);
 
+        $bnDigits = ['০','১','২','৩','৪','৫','৬','৭','৮','৯'];
+        $enDigits = ['0','1','2','3','4','5','6','7','8','9'];
+        $normalizedPhone = trim(str_replace($bnDigits, $enDigits, (string) $request->input('phone', '')));
+        $request->merge(['phone' => $normalizedPhone]);
+
         $request->validate([
             'name'           => 'required|string|max:255',
-            'phone'          => 'required|string|max:30',
+            'phone'          => ['required', 'string', 'regex:/^\d{11}$/'],
             'district'       => 'nullable|string|max:100',
             'thana'          => 'nullable|string|max:100',
             'address'        => 'required|string|max:500',
@@ -139,6 +144,8 @@ class CheckoutController extends Controller
             'payment_method' => 'nullable|in:cash,bkash,nagad,card',
             'coupon_code'    => 'nullable|string',
             'note'           => 'nullable|string|max:500',
+        ], [
+            'phone.regex' => 'Phone number must be exactly 11 digits (e.g. 01XXXXXXXXX).',
         ]);
 
         $lines = Cart::lines($branch);

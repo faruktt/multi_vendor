@@ -517,9 +517,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                             </label>
                             <div class="relative">
                                 <i class="fas fa-phone absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                                <input type="tel" name="phone" required placeholder="০১XXXXXXXXX"
+                                <input type="tel" name="phone" required
+                                       minlength="11" maxlength="11" pattern="[0-9]{11}" inputmode="numeric"
+                                       oninput="this.value = this.value.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[^0-9]/g, '').slice(0, 11)"
+                                       title="১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01XXXXXXXXX)"
+                                       placeholder="01XXXXXXXXX (১১ ডিজিট)"
                                        class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-4 py-3 text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
                             </div>
+                            @error('phone') <p class="text-xs text-red-500 mt-1 font-semibold">{{ $message }}</p> @enderror
                         </div>
 
                         <div>

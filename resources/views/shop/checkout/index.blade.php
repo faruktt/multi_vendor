@@ -146,7 +146,11 @@
                     <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
                         <i class="fas fa-phone-alt text-xs"></i>
                     </span>
-                    <input type="tel" name="phone" value="{{ old('phone', $customer->phone ?? '') }}" required placeholder="11-digit mobile number"
+                    <input type="tel" name="phone" value="{{ old('phone', $customer->phone ?? '') }}" required
+                           minlength="11" maxlength="11" pattern="[0-9]{11}" inputmode="numeric"
+                           oninput="this.value = this.value.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[^0-9]/g, '').slice(0, 11)"
+                           title="Please enter an exact 11-digit mobile number (e.g. 01XXXXXXXXX)"
+                           placeholder="11-digit mobile number (e.g. 01XXXXXXXXX)"
                            class="w-full pl-11 pr-4 py-3 sm:py-3.5 text-sm bg-white border border-slate-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none transition placeholder:text-slate-400 font-medium">
                 </div>
                 @error('phone') <p class="text-xs text-red-500 mt-1.5 font-semibold">{{ $message }}</p> @enderror
