@@ -9,9 +9,11 @@ FTP_PASS = 'Ebsbazar.com12'
 REMOTE_ROOT = '/public_html'
 
 FILES = [
+    'routes/web.php',
+    'app/Http/Controllers/Web/AdminDataController.php',
     'app/Http/Controllers/Web/SaleController.php',
-    'resources/views/sales/edit.blade.php',
-    'resources/views/sales/show.blade.php',
+    'resources/views/admin/all-sales.blade.php',
+    'resources/views/sales/index.blade.php',
 ]
 
 def get_ftp():

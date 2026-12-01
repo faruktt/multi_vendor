@@ -307,6 +307,7 @@ Route::prefix('admin')->group(function () {
             Route::get('/staff/{user}/commission', [UserController::class, 'commission'])->name('staff.commission');
 
             Route::get('/all-sales',                 [AdminDataController::class, 'allSales'])->name('all-sales');
+            Route::post('/all-sales/bulk-status',    [AdminDataController::class, 'bulkUpdateStatus'])->name('all-sales.bulk-status');
             Route::post('/all-sales/{sale}/status',   [AdminDataController::class, 'updateStatus'])->name('all-sales.status');
             Route::get('/all-sales/bulk-print',       [SaleController::class, 'bulkPrint'])->name('all-sales.bulk-print');
             Route::post('/all-sales/bd-courier-check',       [AdminDataController::class, 'bdCourierCheck'])->name('bd-courier-check');
@@ -568,6 +569,7 @@ Route::prefix('admin')->group(function () {
             Route::middleware('permission:manage_payments')->group(function () {
                 Route::get('/sales/{sale}/edit',         [SaleController::class, 'edit'])->name('sales.edit');
                 Route::put('/sales/{sale}',              [SaleController::class, 'update'])->name('sales.update');
+                Route::post('/sales/bulk-status',        [SaleController::class, 'bulkUpdateStatus'])->name('sales.bulk-status');
                 Route::post('/sales/{sale}/status',      [SaleController::class, 'updateStatus'])->name('sales.status');
                 Route::post('/sales/{sale}/add-payment', [SaleController::class, 'addPayment'])->name('sales.add-payment');
                 Route::post('/sales/{sale}/return',       [SaleReturnController::class, 'store'])->name('sales.return');

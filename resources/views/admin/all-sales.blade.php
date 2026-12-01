@@ -145,6 +145,49 @@
     </div>
 </form>
 
+{{-- ══ TOP BULK ACTIONS BAR ══ --}}
+<div x-show="selectedIds.length > 0" x-cloak
+     x-transition:enter="transition ease-out duration-150"
+     x-transition:enter-start="opacity-0 -translate-y-1"
+     x-transition:enter-end="opacity-100 translate-y-0"
+     class="bg-slate-900 text-white rounded-2xl px-4 py-3 mb-3 shadow-lg border border-slate-700 flex flex-wrap items-center gap-3 justify-between">
+    <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-blue-400 animate-pulse"></span>
+        <span class="text-xs sm:text-sm font-semibold">
+            <span class="text-blue-400 font-bold" x-text="selectedIds.length"></span> orders selected
+        </span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+        <select x-model="bulkStatus"
+                class="bg-slate-800 border border-slate-600 text-white text-xs font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-400">
+            <option value="">-- Select Status --</option>
+            @foreach($orderStatuses as $os)
+            <option value="{{ $os->key }}">{{ $os->label }}</option>
+            @endforeach
+        </select>
+
+        <button type="button" @click="bulkChangeStatus()" :disabled="!bulkStatus || bulkUpdating"
+                class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all flex items-center gap-1.5 shadow-md cursor-pointer">
+            <i class="fas" :class="bulkUpdating ? 'fa-spinner fa-spin' : 'fa-check-double'"></i>
+            <span x-text="bulkUpdating ? 'Updating...' : 'Change Status'"></span>
+        </button>
+
+        <div class="h-4 w-px bg-slate-700 hidden sm:block"></div>
+
+        <button type="button" @click="printBulk()"
+                class="bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 shadow-md cursor-pointer">
+            <i class="fas fa-print"></i>
+            <span>Print Selected</span>
+        </button>
+
+        <button type="button" @click="selectedIds = []"
+                class="text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-medium px-2.5 py-2 rounded-xl transition-colors cursor-pointer" title="Deselect All">
+            <i class="fas fa-xmark mr-1"></i> Clear
+        </button>
+    </div>
+</div>
+
 {{-- ══ TABLE ══ --}}
 <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
     <div class="lg:hidden flex items-center justify-between px-3.5 py-2 bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-blue-100/60 text-[11px] text-blue-700 font-medium">
@@ -545,7 +588,7 @@
                                 openStatusRow = null;
                             }
                         }"
-                             @order-status-updated-{{ $sale->id }}.window="status = $event.detail; orderStatus = $event.detail; if ($event.detail === 'delivered' || $event.detail === 'completed') isPaid = true;"
+                             @order-status-updated-{{ $sale->id }}.window="status = $event.detail; orderStatus = $event.detail; if (['delivered', 'completed', 'complete'].includes(String($event.detail).toLowerCase())) isPaid = true;"
                              @click.outside="if (openStatusRow === {{ $sale->id }}) openStatusRow = null"
                              class="relative inline-block text-left">
                             <button type="button" @click.stop="openStatusRow = (openStatusRow === {{ $sale->id }} ? null : {{ $sale->id }})"
@@ -1024,7 +1067,7 @@
      x-transition:leave="transition ease-in duration-150"
      x-transition:leave-start="opacity-100 translate-y-0 scale-100"
      x-transition:leave-end="opacity-0 translate-y-4 scale-95"
-     class="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-4">
+     class="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex flex-wrap items-center justify-center gap-3 max-w-[95vw]">
     <div class="flex items-center gap-2">
         <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
         <span class="text-xs font-semibold">
@@ -1032,10 +1075,27 @@
         </span>
     </div>
 
-    <div class="h-4 w-px bg-slate-700"></div>
+    <div class="h-4 w-px bg-slate-700 hidden sm:block"></div>
+
+    <div class="flex items-center gap-2">
+        <select x-model="bulkStatus"
+                class="bg-slate-800 border border-slate-600 text-white text-xs font-semibold rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-400">
+            <option value="">-- Status --</option>
+            @foreach($orderStatuses as $os)
+            <option value="{{ $os->key }}">{{ $os->label }}</option>
+            @endforeach
+        </select>
+        <button type="button" @click="bulkChangeStatus()" :disabled="!bulkStatus || bulkUpdating"
+                class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 shadow-md cursor-pointer">
+            <i class="fas" :class="bulkUpdating ? 'fa-spinner fa-spin' : 'fa-check-double'"></i>
+            <span x-text="bulkUpdating ? 'Updating...' : 'Change Status'"></span>
+        </button>
+    </div>
+
+    <div class="h-4 w-px bg-slate-700 hidden sm:block"></div>
 
     <button type="button" @click="printBulk()"
-            class="bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all flex items-center gap-2 shadow-md cursor-pointer">
+            class="bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 shadow-md cursor-pointer">
         <i class="fas fa-print"></i>
         <span>Print Selected</span>
     </button>
@@ -1143,6 +1203,8 @@ function salesAdminPage(initialPhones = []) {
         },
 
         selectedIds: [],
+        bulkStatus: '',
+        bulkUpdating: false,
         openStatusRow: null,
         statusLabels: @json($orderStatuses->pluck('label', 'key')),
         statusColors: @json($orderStatuses->mapWithKeys(fn($s) => [$s->key => "bg-{$s->color}-100 text-{$s->color}-700 border border-{$s->color}-200"])),
@@ -1386,6 +1448,46 @@ function salesAdminPage(initialPhones = []) {
             if (this.selectedIds.length === 0) return;
             const url = '{{ route('admin.all-sales.bulk-print') }}?ids=' + this.selectedIds.join(',');
             window.open(url, '_blank');
+        },
+
+        async bulkChangeStatus() {
+            if (this.selectedIds.length === 0 || !this.bulkStatus || this.bulkUpdating) return;
+            this.bulkUpdating = true;
+            try {
+                const csrf = document.querySelector('meta[name=csrf-token]')?.content || document.querySelector('[name=csrf-token]')?.content;
+                const res = await fetch('{{ route('admin.all-sales.bulk-status') }}', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrf,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        ids: this.selectedIds,
+                        order_status: this.bulkStatus,
+                    }),
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    (data.ids || this.selectedIds).forEach(id => {
+                        window.dispatchEvent(new CustomEvent('order-status-updated-' + id, { detail: data.order_status }));
+                    });
+                    if (typeof showToast === 'function') {
+                        showToast(data.message || 'Order statuses updated!', 'success');
+                    }
+                    this.selectedIds = [];
+                    this.bulkStatus = '';
+                } else {
+                    const msg = data.message || 'Failed to update statuses.';
+                    if (typeof showToast === 'function') showToast(msg, 'error');
+                    else alert(msg);
+                }
+            } catch (err) {
+                if (typeof showToast === 'function') showToast('Connection error.', 'error');
+                else alert('Connection error.');
+            } finally {
+                this.bulkUpdating = false;
+            }
         },
 
         copyText(text) {

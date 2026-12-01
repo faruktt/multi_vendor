@@ -529,6 +529,44 @@ class SaleController extends Controller
         return back()->with('success', 'Order status updated.');
     }
 
+    public function bulkUpdateStatus(Request $request, Vendor $branch)
+    {
+        $request->validate([
+            'ids'          => 'required|array|min:1',
+            'ids.*'        => 'integer|exists:sales,id',
+            'order_status' => ['required', Rule::in(OrderStatus::pluck('key'))],
+        ]);
+
+        $newStatus   = $request->order_status;
+        $isCompleted = in_array(strtolower($newStatus), ['delivered', 'completed', 'complete']);
+
+        $sales = Sale::withoutGlobalScopes()
+            ->where('vendor_id', $branch->id)
+            ->whereIn('id', $request->ids)
+            ->get();
+
+        DB::transaction(function () use ($sales, $newStatus, $isCompleted) {
+            foreach ($sales as $sale) {
+                $updateData = ['order_status' => $newStatus];
+                if ($isCompleted) {
+                    $updateData['payment_status'] = 'paid';
+                    $updateData['paid_amount']    = $sale->total;
+                    $updateData['due_amount']     = 0;
+                }
+                $sale->update($updateData);
+            }
+        });
+
+        return response()->json([
+            'success'       => true,
+            'updated_count' => $sales->count(),
+            'order_status'  => $newStatus,
+            'is_paid'       => $isCompleted,
+            'ids'           => $sales->pluck('id')->values(),
+            'message'       => $sales->count() . 'টি অর্ডারের স্ট্যাটাস আপডেট করা হয়েছে।',
+        ]);
+    }
+
     public function addPayment(Request $request, Vendor $branch, Sale $sale)
     {
         $request->validate([
